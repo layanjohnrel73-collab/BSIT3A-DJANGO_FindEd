@@ -34,3 +34,25 @@ class HomeViewTests(TestCase):
         self.assertContains(response, 'Information Technology Building')
         self.assertContains(response, '2nd Floor')
         self.assertContains(response, '101')
+
+    def test_tracker_button_selects_unique_subject_from_search(self):
+        response = self.client.get(reverse('dashboard'), {'q': 'LAB 4'})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['selected_subject'], 'IT304')
+        self.assertContains(response, 'href="/ride/?subject=IT304" class="btn btn-primary mt-3"')
+
+    def test_tracker_button_does_not_guess_between_subjects(self):
+        response = self.client.get(reverse('dashboard'), {'q': 'LAB 6'})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['selected_subject'], '')
+
+    def test_schedule_subjects_can_be_selected_or_tracked(self):
+        response = self.client.get(reverse('dashboard'))
+
+        self.assertEqual(response.status_code, 200)
+        for code in ('IT302', 'IT304', 'IT303', 'ITE107', 'IT301', 'ITE106', 'Theology 5'):
+            self.assertContains(response, f'name="tracker_subject" value="{code}"')
+            encoded_code = code.replace(' ', '%20')
+            self.assertContains(response, f'class="walk-link" href="/ride/?subject={encoded_code}"')

@@ -143,7 +143,7 @@ def logout_view(request):
 # Starter campus data for Kabankalan Catholic College (KCC)
 # Guanzon St., Brgy. 1, Kabankalan City. Edit freely — later move to DB.
 # Real KCC layout (from school history + student guides):
-# College = 2 storeys | HS = 3 storeys, chapel in front | Elementary = 2
+# College = 2 storeys | HS = 3 storeys | Elementary = 2
 # storeys beside canteen | St. Columban Arts Center + annex (canteen G/F,
 # library upper) | Gym. Room lists are starters — correct me anytime.
 CAMPUS_BUILDINGS = [
@@ -192,7 +192,7 @@ CAMPUS_BUILDINGS = [
             "short": "HIGH SCHOOL",
             "type": "classroom",
             "floors": 3,
-            "desc": "3-storey building with the Chapel in front. JHS + SHS. Flag ceremony every Monday.",
+            "desc": "3-storey building east of the Elementary Department. JHS + SHS. Flag ceremony every Monday.",
             "rooms": [
                 {"code": "Grade 7-A", "floor": "G/F", "detail": "7 sections in Grade 7"},
                 {"code": "Grade 7-B", "floor": "G/F", "detail": "7 sections in Grade 7"},
@@ -274,7 +274,7 @@ CAMPUS_BUILDINGS = [
             "short": "CHAPEL",
             "type": "faith",
             "floors": 1,
-            "desc": "In front of the High School building. Daily rosary, First Friday Mass.",
+            "desc": "South-west side of campus, past the College Department. Daily rosary, First Friday Mass.",
             "rooms": [
                 {"code": "Main Sanctuary", "floor": "G/F", "detail": "200 seats"},
             ],
@@ -285,7 +285,7 @@ CAMPUS_BUILDINGS = [
             "short": "GYM",
             "type": "assembly",
             "floors": 1,
-            "desc": "Intramurals, Hinugyaw, sports. South-east side of campus.",
+            "desc": "Intramurals, Hinugyaw, sports. Behind the Arts Center.",
             "rooms": [
                 {"code": "Main Court", "floor": "G/F", "detail": "Basketball / volleyball"},
                 {"code": "Stage", "floor": "G/F", "detail": "Programs"},
@@ -301,11 +301,11 @@ CAMPUS_PINS = {
     'main': [9.997740, 122.814635],
     'college': [9.997605, 122.814315],
     'arts': [9.997650, 122.814910],
-    'hs': [9.997605, 122.815321],
+    'hs': [9.997138, 122.814707],
     'annex': [9.997380, 122.814910],
-    'chapel': [9.997335, 122.815321],
+    'chapel': [9.997304, 122.814601],
     'elem': [9.997065, 122.814315],
-    'gym': [9.997020, 122.815276],
+    'gym': [9.997380, 122.814910],
 }
 
 # Starter campus drive paths (lat, lng) from the Main Gate to each building.
@@ -313,20 +313,23 @@ CAMPUS_PATHS = {
     'main': [KCC_GATE, [9.997850, 122.814800], [9.997850, 122.814700], [9.997740, 122.814635]],
     'college': [KCC_GATE, [9.997850, 122.814800], [9.997850, 122.814450], [9.997700, 122.814380], [9.997605, 122.814315]],
     'arts': [KCC_GATE, [9.997850, 122.814818], [9.997850, 122.814900], [9.997720, 122.814910], [9.997650, 122.814910]],
-    'hs': [KCC_GATE, [9.997850, 122.814818], [9.997850, 122.815250], [9.997700, 122.815300], [9.997605, 122.815321]],
+    'hs': [KCC_GATE, [9.997850, 122.814800], [9.997550, 122.814750], [9.997300, 122.814720], [9.997138, 122.814707]],
     'annex': [KCC_GATE, [9.997850, 122.814818], [9.997850, 122.814900], [9.997550, 122.814910], [9.997380, 122.814910]],
-    'chapel': [KCC_GATE, [9.997850, 122.814818], [9.997850, 122.815250], [9.997450, 122.815300], [9.997335, 122.815321]],
+    'chapel': [KCC_GATE, [9.997850, 122.814800], [9.997700, 122.814650], [9.997450, 122.814620], [9.997304, 122.814601]],
     'elem': [KCC_GATE, [9.997850, 122.814800], [9.997850, 122.814450], [9.997300, 122.814380], [9.997065, 122.814315]],
-    'gym': [KCC_GATE, [9.997850, 122.814818], [9.997850, 122.815180], [9.997300, 122.815240], [9.997020, 122.815276]],
+    'gym': [KCC_GATE, [9.997850, 122.814818], [9.997850, 122.814900], [9.997550, 122.814910], [9.997380, 122.814910]],
 }
 
 
 def home(request):
-    return render(request, 'home.html', {'gate': KCC_GATE})
+    return render(request, 'home.html', {
+        'buildings': CAMPUS_BUILDINGS,
+        'subjects': SUBJECTS,
+    })
 
 
 def ride_view(request):
-    """Real Time GPS Tracker: live device position, trail recording, and classroom routing."""
+    """Provide first-person walking guidance to a selected campus destination."""
     context = {
         'buildings': CAMPUS_BUILDINGS,
         'pins': CAMPUS_PINS,
@@ -336,17 +339,6 @@ def ride_view(request):
         'selected_subject': request.GET.get('subject', '').strip(),
     }
     return render(request, 'ride.html', context)
-
-
-def street_view(request):
-    """3D street viewer with extruded OpenStreetMap buildings and a walkable campus camera."""
-    context = {
-        'buildings': CAMPUS_BUILDINGS,
-        'pins': CAMPUS_PINS,
-        'paths': CAMPUS_PATHS,
-        'gate': KCC_GATE,
-    }
-    return render(request, 'street.html', context)
 
 
 @require_http_methods(['GET', 'POST'])
@@ -567,14 +559,22 @@ def dashboard_view(request):
     q = request.GET.get('q', '').strip()
     day = request.GET.get('day', '').strip()
     result = find_classroom(q) if q else None
+    matching_classes = []
+    if q:
+        ql = q.lower()
+        matching_classes = [
+            s for s in CLASS_SCHEDULE
+            if ql in f"{s['code']} {s['title']} {s['instructor']} {s['room']} {s['day']}".lower()
+        ]
+    subject_codes = {s['code'] for s in matching_classes}
+    selected_subject = next(iter(subject_codes)) if len(subject_codes) == 1 else ''
+
     not_found = False
     schedule = CLASS_SCHEDULE
     if q and result is None:
         # Subject search: match code/title/instructor/room/day
-        ql = q.lower()
-        matched = [s for s in CLASS_SCHEDULE if ql in f"{s['code']} {s['title']} {s['instructor']} {s['room']} {s['day']}".lower()]
-        if matched:
-            schedule = matched
+        if matching_classes:
+            schedule = matching_classes
         else:
             not_found = True
     if day in SCHEDULE_DAYS:
@@ -587,6 +587,7 @@ def dashboard_view(request):
         'schedule': schedule,
         'result': result,
         'not_found': not_found,
+        'selected_subject': selected_subject,
         'total_subjects': len({s['code'] for s in CLASS_SCHEDULE}),
         'total_classes': len(CLASS_SCHEDULE),
     }

@@ -71,13 +71,14 @@
             </button>
           </div>
        </form>
+
+       <div class="text-center mt-3">
+           <span class="text-secondary">Need an account?</span>
+           <a href="{% url 'register' %}" class="text-primary fw-bold">Create account</a>
+       </div>
      </div>
    </div>
  </div>
- <!-- <div class="text-center text-secondary mt-n1">
-  Don't have an account?
-  <a href="{% url 'register' %}" class="text-primary fw-bold">Register</a>
- </div> -->
 </div>
 
 {% include 'theme/settings.html' %}
